@@ -15,6 +15,10 @@ import SwiftUI
 
 final class LaunchViewController: UIViewController {
     private var didFinishLaunching = false
+    private var didPresentMainInterface = false
+    #if os(iOS)
+    private var isInOnboarding = false
+    #endif
     private var retries = 0
     private var maxRetries = 3
     private var splashViewModel = SplashViewModel()
@@ -24,14 +28,15 @@ final class LaunchViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         debugLog("[LaunchViewController] viewDidLoad()")
-        destinationViewController = storyboard!.instantiateViewController(withIdentifier: "tabBarController") as? TabBarController
+        let contentStoryboard = storyboard ?? UIStoryboard(name: "Main", bundle: nil)
+        destinationViewController = contentStoryboard.instantiateViewController(withIdentifier: "tabBarController") as? TabBarController
 
         #if !os(tvOS)
             if !UserDefaults.standard.hasCompletedOnboarding {
+                isInOnboarding = true
                 let hostingController = UIHostingController(rootView: OnboardingView { [weak self] in
-                    Task { @MainActor in
-                        self?.transitionToMainInterface()
-                    }
+                    guard let self, self.didFinishLaunching else { return }
+                    self.transitionToMainInterface()
                 })
                 embed(child: hostingController)
                 return
@@ -164,11 +169,12 @@ final class LaunchViewController: UIViewController {
         guard !didFinishLaunching else { return }
 
         #if !os(tvOS)
-            if !UserDefaults.standard.hasCompletedOnboarding {
+            if isInOnboarding {
                 await AppManager.shared.reconcileInstalledApps()
                 AppManager.shared.updateAllSources { _ in }
                 updateKnownSources()
                 didFinishLaunching = true
+                if UserDefaults.standard.hasCompletedOnboarding { transitionToMainInterface() }
                 return
             }
         #endif
@@ -201,8 +207,8 @@ final class LaunchViewController: UIViewController {
 
     @MainActor
     private func transitionToMainInterface() {
-        let destinationVC = destinationViewController!
-
+        guard !didPresentMainInterface, let destinationVC = destinationViewController else { return }
+        didPresentMainInterface = true
         embed(child: destinationVC)
 
         // Set initial alpha for fade-in

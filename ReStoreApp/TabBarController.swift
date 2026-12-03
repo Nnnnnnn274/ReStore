@@ -28,7 +28,8 @@ final class TabBarController: UITabBarController
     
     private var sourcesViewController: SourcesViewController?
     #if os(iOS)
-    private var workspace: ReStoreWorkspaceViewController?
+    private var homeRouter: ReStoreHomeRouter?
+    private var queuedHomeRoute: ((ReStoreHomeRouter) -> Void)?
     #endif
     
     required init?(coder aDecoder: NSCoder)
@@ -54,10 +55,12 @@ final class TabBarController: UITabBarController
             self.sourcesViewController = navigation?.viewControllers.first as? SourcesViewController
         }
         #if os(iOS)
-        let workspace = ReStoreWorkspaceViewController(controllers: controllers)
-        self.workspace = workspace
-        self.setViewControllers([workspace], animated: false)
-        self.tabBar.isHidden = true
+        let router = ReStoreHomeRouter(tab: self, toolControllers: controllers)
+        homeRouter = router
+        setViewControllers(router.screens, animated: false)
+        view.tintColor = ReStoreBrand.cobalt
+        selectedIndex = UserDefaults.standard.integer(forKey: "restore.selectedSection") == 1 ? 2 : 0
+        delegate = self
         #endif
     }
     
@@ -67,7 +70,14 @@ final class TabBarController: UITabBarController
         debugLog("[TabBarController] viewDidAppear() — TabBarController is now visible")
         
         _viewDidAppear = true
-        
+        #if os(iOS)
+        if let router = homeRouter, let queuedHomeRoute {
+            self.queuedHomeRoute = nil
+            queuedHomeRoute(router)
+        }
+        homeRouter?.ready()
+        #endif
+
         if let (identifier, sender) = self.initialSegue
         {
             self.initialSegue = nil
@@ -75,13 +85,6 @@ final class TabBarController: UITabBarController
         }
     }
 
-    #if os(iOS)
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        tabBar.isHidden = true
-    }
-    #endif
-    
     override func performSegue(withIdentifier identifier: String, sender: Any?)
     {
         guard _viewDidAppear else {
@@ -97,24 +100,19 @@ extension TabBarController
 {
     @objc func presentSources(_ sender: Any)
     {
+        #if os(iOS)
+        let url = (sender as? Notification)?.userInfo?[AppDelegate.addSourceDeepLinkURLKey] as? URL
+        routeHome { $0.selectSources(url) }
+        #else
         loadViewIfNeeded()
-        if let presentedViewController = self.presentedViewController
-        {
-            presentedViewController.dismiss(animated: true) {
-                self.presentSources(sender)
-            }
-            
+        if let presentedViewController = self.presentedViewController {
+            presentedViewController.dismiss(animated: true) { self.presentSources(sender) }
             return
         }
-                
-        if let notification = (sender as? Notification), let sourceURL = notification.userInfo?[AppDelegate.addSourceDeepLinkURLKey] as? URL
-        {
+        if let notification = sender as? Notification,
+           let sourceURL = notification.userInfo?[AppDelegate.addSourceDeepLinkURLKey] as? URL {
             self.sourcesViewController?.deepLinkSourceURL = sourceURL
         }
-        
-        #if os(iOS)
-        self.workspace?.select(Tab.sources.rawValue)
-        #else
         self.selectedIndex = Tab.sources.rawValue
         #endif
     }
@@ -124,21 +122,40 @@ private extension TabBarController
 {
     @objc func importApp(_ notification: Notification)
     {
-        loadViewIfNeeded()
         #if os(iOS)
-        self.workspace?.select(Tab.myApps.rawValue)
+        if let url = notification.userInfo?[AppDelegate.importAppDeepLinkURLKey] as? URL {
+            routeHome { $0.selectImport(url) }
+        }
         #else
+        loadViewIfNeeded()
         self.selectedIndex = Tab.myApps.rawValue
         #endif
     }
 
     @objc func openErrorLog(_ notification: Notification)
     {
-        loadViewIfNeeded()
         #if os(iOS)
-        self.workspace?.select(Tab.settings.rawValue)
+        routeHome { $0.selectLog(notification) }
         #else
+        loadViewIfNeeded()
         self.selectedIndex = Tab.settings.rawValue
         #endif
     }
 }
+
+
+#if os(iOS)
+extension TabBarController: UITabBarControllerDelegate {
+    private func routeHome(_ action: @escaping (ReStoreHomeRouter) -> Void) {
+        if _viewDidAppear, let homeRouter {
+            action(homeRouter)
+        } else {
+            queuedHomeRoute = action
+        }
+    }
+
+    func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
+        UserDefaults.standard.set(tabBarController.selectedIndex == 2 ? 1 : 0, forKey: "restore.selectedSection")
+    }
+}
+#endif
