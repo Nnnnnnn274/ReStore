@@ -102,11 +102,12 @@ final class ReStoreHomeRouter: NSObject, ObservableObject, UIDocumentPickerDeleg
         }
     }
 
-    func selectLog(_ notification: Notification) {
+    func selectLog(_: Notification) {
         route { [weak self] in
             self?.tab?.selectedIndex = 3
             self?.open(.settings, completion: { root in
-                (root as? SettingsViewController)?.openErrorLog(notification)
+                guard root is SettingsViewController else { return }
+                root.performSegue(withIdentifier: "showErrorLog", sender: nil)
             })
         }
     }
