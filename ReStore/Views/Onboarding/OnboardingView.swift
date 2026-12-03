@@ -16,78 +16,63 @@ struct OnboardingView: View {
     private let totalSteps = 5
 
     var body: some View {
-        ZStack {
-            #if !os(tvOS)
-                Color(.systemBackground).ignoresSafeArea()
-            #else
-                Color.black.ignoresSafeArea()
-            #endif
-
-            VStack(spacing: 0) {
-                topBar
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
-
-                TabView(selection: $currentStep) {
-                    WelcomeStep(onNext: { currentStep += 1 })
-                        .tag(0)
-
-                    PairingFileStep(onNext: { currentStep += 1 })
-                        .tag(1)
-
-                    LocalDevVPNStep(onNext: { currentStep += 1 })
-                        .tag(2)
-
-                    AppleIDStep(onNext: { currentStep += 1 })
-                        .tag(3)
-
-                    CompleteStep(onFinish: complete)
-                        .tag(4)
-                }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .animation(.easeInOut(duration: 0.25), value: currentStep)
-                #if !os(tvOS)
-                    .highPriorityGesture(
-                        DragGesture().onEnded { value in
-                            if value.translation.width > 50, currentStep > 0, currentStep < totalSteps - 1 {
-                                withAnimation(.easeInOut(duration: 0.25)) {
-                                    currentStep -= 1
-                                }
-                            }
-                        }
-                    )
-                #endif
+        #if os(iOS)
+        VStack(spacing: 0) {
+            topBar
+            ScrollView {
+                stepContent
+                    .frame(maxWidth: 520)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
             }
+        }
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        .tint(Color(uiColor: ReStoreBrand.cobalt))
+        #else
+        stepContent
+        #endif
+    }
+
+    @ViewBuilder private var stepContent: some View {
+        switch currentStep {
+        case 0: WelcomeStep(onNext: { advance(from: 0) })
+        case 1: PairingFileStep(onNext: { advance(from: 1) })
+        case 2: LocalDevVPNStep(onNext: { advance(from: 2) })
+        case 3: AppleIDStep(onNext: { advance(from: 3) })
+        default: CompleteStep(onFinish: complete)
         }
     }
 
+    #if os(iOS)
     private var topBar: some View {
-        ZStack {
-            HStack(spacing: 6) {
-                ForEach(0 ..< totalSteps, id: \.self) { index in
-                    Circle()
-                        .fill(index == currentStep ? Color.accentColor : Color.primary.opacity(0.18))
-                        .frame(width: 6, height: 6)
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(.ultraThinMaterial)
-            .clipShape(Capsule())
-
-            if currentStep > 0 && currentStep < totalSteps - 1 {
-                HStack {
-                    SwiftUI.Button(action: { currentStep -= 1 }) {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(.accentColor)
-                            .frame(width: 32, height: 32)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("ReStore Setup", systemImage: "arrow.triangle.2.circlepath")
+                    .font(.headline)
+                Spacer()
+                if currentStep > 0 {
+                    SwiftUI.Button {
+                        currentStep -= 1
+                    } label: {
+                        Label("Back", systemImage: "chevron.left")
                     }
-                    Spacer()
+                    .buttonStyle(.bordered)
                 }
             }
+            ProgressView(value: Double(currentStep + 1), total: Double(totalSteps))
+                .accessibilityLabel("Setup progress")
+            Text("Step \(currentStep + 1) of \(totalSteps)")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
         }
-        .frame(height: 44)
+        .padding(.horizontal, 22)
+        .padding(.vertical, 14)
+    }
+    #endif
+
+    private func advance(from step: Int) {
+        guard step == currentStep, currentStep < totalSteps - 1 else { return }
+        currentStep += 1
     }
 
     private func complete() {

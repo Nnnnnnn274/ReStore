@@ -12,6 +12,7 @@ struct LiveContainerView: View {
     @State private var selectedApp: ContainerApp?
     @AppStorage("restore.container.prefersList") private var prefersList = false
     @AppStorage("restore.container.sortDescending") private var sortsDescending = false
+    @AppStorage("restore.container.recentAppID") private var recentAppID = ""
     private var columns: [GridItem] {
         if horizontalSizeClass == .compact {
             return Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 4)
@@ -39,6 +40,9 @@ struct LiveContainerView: View {
     var body: some View {
         let visibleApps = apps
         return ScrollView {
+            if query.isEmpty, let recent = visibleApps.first(where: { $0.id == recentAppID }) {
+                recentApp(recent)
+            }
             if visibleApps.isEmpty {
                 emptyState
             } else if showsList {
@@ -87,6 +91,27 @@ struct LiveContainerView: View {
             SwiftUI.Button("Delete app and data", role: .destructive) { if let deleting { container.delete(deleting) }; deleting = nil }
             SwiftUI.Button("Cancel", role: .cancel) { deleting = nil }
         }
+    }
+
+    private func recentApp(_ app: ContainerApp) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Last Selected")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            appButton(app) {
+                HStack(spacing: 12) {
+                    appIcon(app, size: 44)
+                    Text(app.name).font(.body.weight(.medium))
+                    Spacer()
+                    Image(systemName: "arrow.up.forward.app").foregroundStyle(.secondary)
+                }
+                .padding(12)
+                .background(Color(uiColor: .secondarySystemGroupedBackground),
+                            in: RoundedRectangle(cornerRadius: 16))
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
     }
 
     private func iconGrid(_ apps: [ContainerApp]) -> some View {
@@ -257,7 +282,7 @@ struct LiveContainerView: View {
     }
 
     private func appButton<Content: View>(_ app: ContainerApp, @ViewBuilder label: () -> Content) -> some View {
-        SwiftUI.Button { container.open(app) } label: {
+        SwiftUI.Button { openFromLibrary(app) } label: {
             label()
                 .contentShape(Rectangle())
         }
@@ -265,7 +290,7 @@ struct LiveContainerView: View {
         .accessibilityLabel(Text("Open \(app.name)"))
         .accessibilityHint(Text("Opens in ReContainer"))
         .contextMenu {
-            SwiftUI.Button { container.open(app) } label: { Label("Open", systemImage: "play.fill") }
+            SwiftUI.Button { openFromLibrary(app) } label: { Label("Open", systemImage: "play.fill") }
             SwiftUI.Button { selectedApp = app } label: { Label("App Details", systemImage: "info.circle") }
             SwiftUI.Button(role: .destructive) { deleting = app } label: {
                 Label("Delete app and data", systemImage: "trash")
@@ -273,6 +298,11 @@ struct LiveContainerView: View {
         }
         .accessibilityAction(named: Text("App Details")) { selectedApp = app }
         .accessibilityAction(named: Text("Delete app and data")) { deleting = app }
+    }
+
+    private func openFromLibrary(_ app: ContainerApp) {
+        recentAppID = app.id
+        container.open(app)
     }
 
     private func appIcon(_ app: ContainerApp, size: CGFloat = 56) -> some View {
