@@ -1,36 +1,19 @@
-name: Nightly ReStore Build
+name: ReStore Intel Verification
 
 on:
   push:
-    branches: [develop]
-    paths-ignore:
-      - '**.md'
-      - 'LICENSE'
-      - '.editorconfig'
-      - '.gitignore'
-      - '.gitmodules'
-      - '.github/**'
-  schedule:
-    - cron: "0 0 * * *"
-  workflow_dispatch:
-    inputs:
-      publish:
-        description: "Update the public nightly release (develop only)"
-        type: boolean
-        default: false
+    branches: [max/ci-intel-build]
 
 concurrency:
-  group: ${{ github.ref }}
+  group: intel-verification-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     permissions:
-      contents: write
+      contents: read
     env:
-      DEPLOY_KEY: ${{ secrets.CROSS_REPO_PUSH_KEY }}
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       RELEASE_NAME: Nightly
       CHANNEL: nightly
       UPSTREAM_CHANNEL: ""
@@ -235,39 +218,3 @@ jobs:
         with:
           name: ReStore-${{ env.MARKETING_VERSION }}-dSYMs.zip
           path: ReStore.dSYMs.zip
-
-      - name: Generate Metadata
-        if: >
-          steps.build_gate.outputs.should_skip != 'true' &&
-          github.ref == 'refs/heads/develop' &&
-          (github.event_name != 'workflow_dispatch' || inputs.publish)
-        run: |
-          python3 scripts/ci/workflow.py dump-project-settings
-          PRODUCT_NAME=$(python3 scripts/ci/workflow.py read-product-name)
-          BUNDLE_ID=$(python3 scripts/ci/workflow.py read-bundle-id)
-          IPA_NAME="$PRODUCT_NAME.ipa"
-
-          python3 scripts/ci/workflow.py generate-metadata \
-            "$CHANNEL" \
-            "$SHORT_COMMIT" \
-            "$MARKETING_VERSION" \
-            "$CHANNEL" \
-            "$BUNDLE_ID" \
-            "$IPA_NAME" \
-            "$LAST_SUCCESSFUL_COMMIT"
-
-      # --------------------------------------------------
-      # upload release to GH
-      # --------------------------------------------------
-      - name: Upload Release
-        if: >
-          steps.build_gate.outputs.should_skip != 'true' &&
-          github.ref == 'refs/heads/develop' &&
-          (github.event_name != 'workflow_dispatch' || inputs.publish)
-        run: |
-          python3 scripts/ci/workflow.py upload-release \
-            "$RELEASE_NAME" \
-            "$CHANNEL" \
-            "$GITHUB_SHA" \
-            "$GITHUB_REPOSITORY" \
-            "$UPSTREAM_CHANNEL"
