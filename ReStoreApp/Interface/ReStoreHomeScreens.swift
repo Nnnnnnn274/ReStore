@@ -41,7 +41,7 @@ private struct RestoreHero<Accessory: View>: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 10) {
                 Image(systemName: symbol).accessibilityHidden(true)
-                Text(eyebrow).textCase(.uppercase).tracking(2.2)
+                Text(eyebrow).textCase(.uppercase)
             }
             .font(.caption.weight(.bold))
             .foregroundStyle(ReStoreBrand.mint)
@@ -147,16 +147,16 @@ private struct RestoreRow: View {
 
 struct ReStoreAppsHome: View {
     @ObservedObject var router: ReStoreHomeRouter
-    @FetchRequest private var installed: FetchedResults<InstalledApp>
-    @FetchRequest private var updates: FetchedResults<InstalledApp>
+    @SwiftUI.FetchRequest private var installed: FetchedResults<InstalledApp>
+    @SwiftUI.FetchRequest private var updates: FetchedResults<InstalledApp>
 
     init(router: ReStoreHomeRouter) {
         self.router = router
-        _installed = FetchRequest(sortDescriptors: [NSSortDescriptor(keyPath: \InstalledApp.expirationDate, ascending: true),
+        _installed = SwiftUI.FetchRequest(sortDescriptors: [NSSortDescriptor(keyPath: \InstalledApp.expirationDate, ascending: true),
                                                     NSSortDescriptor(keyPath: \InstalledApp.name, ascending: true)])
         let request = InstalledApp.supportedUpdatesFetchRequest()
         request.sortDescriptors = [NSSortDescriptor(keyPath: \InstalledApp.name, ascending: true)]
-        _updates = FetchRequest(fetchRequest: request)
+        _updates = SwiftUI.FetchRequest(fetchRequest: request)
     }
 
     private var active: [InstalledApp] { installed.filter(\.isActive) }
@@ -266,9 +266,9 @@ struct ReStoreAppsHome: View {
 struct ReStoreExploreHome: View {
     @ObservedObject var router: ReStoreHomeRouter
     @Environment(\.openURL) private var openURL
-    @FetchRequest private var catalog: FetchedResults<StoreApp>
-    @FetchRequest private var updates: FetchedResults<NewsItem>
-    @FetchRequest(sortDescriptors: [NSSortDescriptor(keyPath: \Source.name, ascending: true)])
+    @SwiftUI.FetchRequest private var catalog: FetchedResults<StoreApp>
+    @SwiftUI.FetchRequest private var updates: FetchedResults<NewsItem>
+    @SwiftUI.FetchRequest(sortDescriptors: [NSSortDescriptor(keyPath: \Source.name, ascending: true)])
     private var sources: FetchedResults<Source>
     @State private var query = ""
     @State private var section = Section.apps
@@ -284,8 +284,8 @@ struct ReStoreExploreHome: View {
         let request = StoreApp.fetchRequest() as NSFetchRequest<StoreApp>
         request.predicate = StoreApp.visibleAppsPredicate
         request.sortDescriptors = [NSSortDescriptor(keyPath: \StoreApp.name, ascending: true)]
-        _catalog = FetchRequest(fetchRequest: request)
-        _updates = FetchRequest(fetchRequest: NewsItem.sortedFetchRequest(for: nil))
+        _catalog = SwiftUI.FetchRequest(fetchRequest: request)
+        _updates = SwiftUI.FetchRequest(fetchRequest: NewsItem.sortedFetchRequest(for: nil))
     }
 
     private var matchingApps: [StoreApp] {
